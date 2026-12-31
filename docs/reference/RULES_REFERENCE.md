@@ -426,7 +426,7 @@ s3.put_object(Bucket="reports", Key=key, Body=agent_output)
 | **OWASP LLM** | LLM06 |
 | **Risk Category** | Capability |
 | **Score Contribution** | 8 |
-| **Detection** | Regex: `import slack`, `from slack`, `SlackClient`, `slack_sdk`, `slack\.WebClient`, `slack\.SocketModeClient` |
+| **Detection** | Regex: `import slack`, `from slack`, `SlackClient`, `slack_sdk`, `slack\.WebClient`, `slack\.SocketModeClient`; a `slack_sdk.WebClient` or `AsyncWebClient` created in a tool body, resolved through imports so a project's own `slack_sdk` module does not count, is also listed as that tool's `messaging` write access |
 
 **Evidence example:**
 ```python

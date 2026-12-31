@@ -931,6 +931,54 @@ def test_messaging_client_belongs_to_the_tool(tmp_path, imports, call):
     assert "CAP_messaging" in {f["rule_id"] for f in report["findings"]}
 
 
+@pytest.mark.parametrize(("imports", "call"), [
+    ("from slack_sdk import WebClient", "WebClient(token=token)"),
+    ("import slack_sdk", "slack_sdk.WebClient(token=token)"),
+    ("from slack_sdk.web.client import WebClient", "WebClient(token=token)"),
+    ("from slack_sdk.web.async_client import AsyncWebClient",
+     "AsyncWebClient(token=token)"),
+    ("import slack_sdk.web.async_client",
+     "slack_sdk.web.async_client.AsyncWebClient(token=token)"),
+])
+def test_slack_client_belongs_to_the_tool(tmp_path, imports, call):
+    report = _scan(tmp_path, f"""
+        {imports}
+        from langchain.tools import tool
+
+        @tool
+        def notify(text):
+            return {call}
+    """)
+    # Creating the client is write access: the tool can send as that
+    # bot. The file-level CAP_slack finding stays as well.
+    assert _attributed(report) == {"tool:notify": {"messaging": "write"}}
+    assert "CAP_slack" in {f["rule_id"] for f in report["findings"]}
+
+
+def test_a_lookalike_slack_module_is_not_messaging_access(tmp_path):
+    report = _scan(tmp_path, """
+        from app import slack_sdk
+        from langchain.tools import tool
+
+        @tool
+        def notify(text):
+            return slack_sdk.WebClient(token=token)
+    """)
+    assert _attributed(report) == {}
+
+
+def test_relative_slack_module_is_not_messaging_access(tmp_path):
+    report = _scan(tmp_path, """
+        from . import slack_sdk
+        from langchain.tools import tool
+
+        @tool
+        def act(x: str):
+            return slack_sdk.WebClient(token=x)
+    """)
+    assert _attributed(report) == {}
+
+
 def test_a_lookalike_messaging_module_is_not_messaging_access(tmp_path):
     report = _scan(tmp_path, """
         from app import telegram

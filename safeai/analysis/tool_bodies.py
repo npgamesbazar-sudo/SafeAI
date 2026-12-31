@@ -135,6 +135,8 @@ _MESSAGING_CALLS = frozenset({
     "aiogram.bot", "discord.client", "discord.bot",
     "discord.ext.commands.bot", "discord.webhook.from_url",
     "discord.syncwebhook.from_url",
+    "slack_sdk.webclient", "slack_sdk.web.client.webclient",
+    "slack_sdk.web.async_client.asyncwebclient",
 })
 #: Calls that open an email transport or send email, resolved through imports.
 #: Only outbound email libraries count; reading mailboxes (``imaplib``) or

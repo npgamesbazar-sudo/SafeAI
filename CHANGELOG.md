@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Slack clients are linked to their tool**
+  ([#651](https://github.com/IkarusAILabs/SafeAI/issues/651)):
+  `slack_sdk.WebClient(...)` and its async version
+  `slack_sdk.web.async_client.AsyncWebClient(...)` created inside a tool
+  body are now reported as that tool's `messaging` `write` access, the
+  same capability and mode as the Telegram, Discord and Twilio clients,
+  so a tool that gains Slack fails `--fail-on-escalation medium`. The
+  file-level `CAP_slack` finding stays, and a project's own `slack_sdk`
+  module is not reported. Docker and Kubernetes from the same issue
+  follow in their own pull requests.
+
 - **Anthropic Python SDK adapter (`anthropic_sdk`)**
   ([#650](https://github.com/IkarusAILabs/SafeAI/issues/650)). Detects Python
   files importing `anthropic` that define `@beta_tool` / `@beta_async_tool`
