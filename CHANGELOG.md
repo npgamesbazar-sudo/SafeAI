@@ -7,6 +7,178 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Anthropic Python SDK adapter (`anthropic_sdk`)**
+  ([#650](https://github.com/IkarusAILabs/SafeAI/issues/650)). Detects Python
+  files importing `anthropic` that define `@beta_tool` / `@beta_async_tool`
+  tools or call `beta.messages.tool_runner(...)`, and attributes capabilities
+  in those tool bodies. Plain `client.messages.create(...)` calls without tools
+  and project-defined `beta_tool` decorators are ignored.
+- **OpenAI Agents SDK built-in tool classes are recognised with their access**
+  ([#649](https://github.com/IkarusAILabs/SafeAI/issues/649)). `LocalShellTool`
+  (`shell_execution: execute`), `CodeInterpreterTool` (`code_exec: execute`),
+  `ComputerTool` (`browser: execute`), `WebSearchTool` (`external_apis: read`),
+  `FileSearchTool` (`rag: read`), and `HostedMCPTool`
+  (`mcp_integration: execute`) are now resolved through imports (including
+  aliases like `from agents import LocalShellTool as Shell`) and listed on the
+  tool surface. Local classes with matching names are ignored.
+- **S3 clients created via `boto3.Session()` are linked to their tool**
+  ([#652](https://github.com/IkarusAILabs/SafeAI/issues/652)):
+  `boto3.Session().client("s3")`, `boto3.Session().resource("s3")`, and calls
+  through a session variable (`sess = boto3.Session(); sess.client("s3")`) are
+  now attributed to the tool with `cloud` access (`read` when every use is a
+  direct read method call, otherwise `write`). Non-S3 services and lookalike
+  or relative `boto3` modules are not reported.
+- **Google Cloud Storage clients are linked to their tool**
+  ([#652](https://github.com/IkarusAILabs/SafeAI/issues/652)):
+  `google.cloud.storage.Client(...)` (including aliased and `from ... import`
+  forms) created inside a tool body is now reported as that tool's `cloud`
+  `write` access. Other `google.cloud` services and lookalike or relative
+  `storage` modules are not reported.
+- **Azure Blob Storage clients are linked to their tool**
+  ([#652](https://github.com/IkarusAILabs/SafeAI/issues/652)):
+  `BlobServiceClient(...)` and `BlobServiceClient.from_connection_string(...)`
+  from `azure.storage.blob` created inside a tool body are now reported as that
+  tool's `cloud` `write` access. Other Azure services and lookalike or relative
+  modules are not reported.
+
+### Fixed
+
+- **HTTP access modes reflect the actual request method for `request()`, local clients, and `urllib.request.Request`**
+  ([#645](https://github.com/IkarusAILabs/SafeAI/issues/645)): tools calling
+  `requests.request("DELETE", url)`, `requests.request(method="POST", url=url)`,
+  `httpx.request("POST", url)`, local `requests.Session()` / `with httpx.Client() as c:`
+  methods, `urlopen(Request(url, data=..., method=...))`, or a shared HTTP client's
+  `s.request(method="POST", url=url)` now report the mode implied by the method
+  (`read`, `write`, or `mutate`) instead of defaulting to `read` or being omitted.
+  `requests.get(url)` and `requests.request("GET", url)` stay `read`. Existing
+  baselines can show new access once.
+
+## [2.25.0] - 2026-12-31
+
+### Added
+
+- **Claude Agent SDK authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case whose options allow only the built-in Read tool, with
+  hand-written canonical truth: filesystem read attributed to Read, and no
+  shell or write authority. The corpus now holds 85 cases.
+- **`safeai scan --markdown PATH`** writes a standalone Markdown report
+  of the findings (curated list item 11 in
+  [#1](https://github.com/IkarusAILabs/SafeAI/issues/1)). Unlike
+  `--pr-comment`, which is a short reviewer summary, this lists every
+  finding in a table, sorted by severity, then file and line. Secrets
+  are masked and message text is escaped so it cannot break the table
+  or be read as HTML.
+- **SARIF results carry the data-flow path as `codeFlows`**
+  ([#1](https://github.com/IkarusAILabs/SafeAI/issues/1), item 10).
+  Data-flow findings now record their source, call and sink steps in a
+  `code_flow` field, and the SARIF writer emits them as a thread flow
+  with the source and sink marked essential, so a SARIF consumer can
+  show how untrusted input reaches the sink instead of only the sink
+  line. Steps carry no file of their own, so their paths match the
+  finding's shortened path instead of the absolute scan path. A report
+  written before `code_flow` existed still gets its path from the
+  finding's evidence string.
+- **Cloud storage in a tool body is reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): a tool that
+  creates an S3 client or resource with `boto3` is listed with `cloud`
+  access. It counts as `read` only when every use of the client is a
+  direct call of a read method such as `get_object`, `list_objects_v2`,
+  `head_object` or `download_file`; returning the client, passing it
+  on, using a resource, or calling anything else counts as `write`.
+  Other AWS services, a service name known only at run time, and a
+  project's own `boto3` module do not count. Existing baselines can
+  show this as new access once.
+- **Python code in Jupyter notebooks is read**
+  ([#604](https://github.com/IkarusAILabs/SafeAI/issues/604)): code cells
+  in `.ipynb` files go through the same analysis as `.py` files, so a tool
+  with shell access in a notebook is reported like the same code in a
+  Python file. Markdown cells and cell outputs are not read, and each
+  cell is checked on its own: valid Python is kept as written, magic and
+  shell lines (including ones continued with a backslash) are left out,
+  and a cell in another language or a cell that is not valid Python is
+  listed as skipped with its cell number while the rest of the notebook
+  is still read. Findings point at the line of the code in the `.ipynb`
+  file, or line 1 for a notebook saved as a single line. Jupyter's
+  `.ipynb_checkpoints` copies are not scanned. A broken or non-Python
+  notebook is listed as skipped with the reason. Existing baselines can
+  show new agents and access from notebooks once.
+- **Microsoft Agent Framework authority benchmark fixture**
+  ([#223](https://github.com/IkarusAILabs/SafeAI/issues/223)). Adds a
+  workflows case with a researcher agent and one read-only file tool.
+- **Messaging access in a tool body is reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): a tool that
+  creates a Twilio, Telegram, Discord, telebot or aiogram client is listed
+  with `messaging` write access, since it can send as that account. A
+  project's own module with the same name does not count, and the
+  file-level `CAP_messaging` finding stays. Existing baselines can show
+  this as new access once.
+- **A shared HTTP client is reported as the access of the tool that
+  uses it** ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)):
+  a tool that calls a method on a `requests.Session()`,
+  `httpx.Client()` or `httpx.AsyncClient()` opened at the top of the
+  same file is listed with `external_apis` access, with the mode the
+  method implies. A second tool that does not use the client gets
+  nothing, and a parameter with the same name does not count. Existing
+  baselines can show this as new access once.
+- **List LangGraph agents including unnamed agents**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
+  `create_react_agent` and `create_agent` calls imported from `langgraph`
+  (recording `declared_name` via `declared_name()`, or `None` when unnamed),
+  and ignores calls with the same name imported from other packages.
+- **List Haystack agents including unnamed agents**
+  ([#602](https://github.com/IkarusAILabs/SafeAI/issues/602)). Detects
+  `haystack` `Agent(...)` calls (only when imported from `haystack`), records
+  `declared_name` via `declared_name()` (`None` when unnamed), and marks
+  `workflows/haystack_agent` resolvable in the authority benchmark.
+- **Claude Agent SDK adapter (`claude_agent_sdk`)**
+  ([#603](https://github.com/IkarusAILabs/SafeAI/issues/603)). Detects Python
+  files importing `claude_agent_sdk`, reads `allowed_tools` and
+  `permission_mode` from `ClaudeAgentOptions` using the Claude Code built-in
+  tool permission model, and attributes capabilities in `@tool(...)` function
+  bodies. A subagent is listed by its key in `agents={"reviewer":
+  AgentDefinition(...)}`, with the tools its own definition lists.
+- **Imports inside functions, classes, `try` and `if` are read**
+  ([#625](https://github.com/IkarusAILabs/SafeAI/issues/625)): an agent or a
+  tool body that uses a package imported below the top of the file is now
+  recognised. A top-level name wins over an import in a function, a name that
+  two functions use for different things is left out, and imports under
+  `if TYPE_CHECKING:` do not count. Existing baselines can show new agents and
+  new access once.
+- **A tool that uses a database connection opened at the top of its file
+  is listed with database access**
+  ([#623](https://github.com/IkarusAILabs/SafeAI/issues/623)): for example
+  `conn = sqlite3.connect(...)` at module level, used by a tool in the
+  same file, gives that tool `databases` write access. A parameter or
+  local variable with the same name does not count, and a connection
+  passed in, set on `self` or imported from another file is still not
+  followed. Existing baselines can show this as new access once.
+- **Outbound email calls in a tool body are reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): import-resolved
+  `smtplib.SMTP`/`SMTP_SSL`/`LMTP`, `aiosmtplib.SMTP`/`send`,
+  `sendgrid.SendGridAPIClient`, and `resend.Emails.send`/`Batch.send` calls in
+  a tool body are listed as that tool's `email` write access and trigger
+  `ESC_NEW_EXTERNAL_DESTINATION` (high). Existing baselines can show this as
+  new access once.
+- **Payment calls in a tool body are reported as that tool's access**
+  ([#624](https://github.com/IkarusAILabs/SafeAI/issues/624)): Stripe calls
+  that move money (`PaymentIntent.create/confirm/capture`, `Charge.create/capture`,
+  `Refund.create`, `Transfer.create`, `Payout.create`, `Invoice.pay`, and the
+  `StripeClient` service equivalents) in a tool body are listed as that tool's
+  `payments` mutate access and trigger `ESC_NEW_EXTERNAL_DESTINATION` (high).
+  Existing baselines can show this as new access once.
+
+### Changed
+
+- **Some agents get a registry entry of their own.** LangGraph agents, Haystack
+  agents without a name, and agents whose package is imported inside a function
+  were listed only as an unknown entry such as `haystack-unknown`. Owner,
+  environment and purpose are not copied from that entry; please set them again.
+- **`--strict-analysis` covers notebooks.** It exits 2 when a notebook file is
+  broken or has a code cell that is not Python, such as `%%bash`.
+
 ## [2.24.0] - 2026-12-30
 
 ### Added

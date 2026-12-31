@@ -4,7 +4,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/IkarusAILabs/SafeAI/badge)](https://scorecard.dev/viewer/?uri=github.com/IkarusAILabs/SafeAI)
 [![Research Hub](https://img.shields.io/badge/research-ikaruslabs.net-0f766e)](https://ikaruslabs.net)
 [![SafeAI](https://img.shields.io/badge/SafeAI-ikaruslabs.net/safeai-0f766e)](https://ikaruslabs.net/safeai)
-[![Latest Release](https://img.shields.io/badge/latest-v2.24.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.24.0)
+[![Latest Release](https://img.shields.io/badge/latest-v2.25.0-0f766e)](https://github.com/IkarusAILabs/SafeAI/releases/tag/v2.25.0)
 [![Best Practices](https://bestpractices.dev/projects/14126/badge)](https://www.bestpractices.dev/en/projects/14126)
 
 Enjoying SafeAI? A ⭐ on [GitHub](https://github.com/IkarusAILabs/SafeAI) helps more security teams find it.
@@ -128,7 +128,7 @@ a baseline that has no diff to read exits `2` rather than `0`
 
 | Feature | Description |
 |---------|-------------|
-| **Framework Detection** | Detects and parses 24 AI agent frameworks (AST + config + regex, no mutual exclusion) |
+| **Framework Detection** | Detects and parses 26 AI agent frameworks (AST + config + regex, no mutual exclusion) |
 | **Tool Identity & Access Modes** | Capabilities attributed to named tools (agent / MCP server / skill / tool / workflow node) on an access scale `none < read < write < mutate < execute`; inferred modes are flagged, never overstated |
 | **Capability Discovery** | Maps 22 capability categories (shell, filesystem, network, database, memory, MCP, ...) with evidence, confidence, and provenance |
 | **Capability Escalation Detection** | Per-tool authority diffs between scans (new shell, read→write widening, new MCP server, removed approval gate, ...) — 14 rules, including gating-aware subsumption |
@@ -165,7 +165,7 @@ File Collection — Python, YAML, JSON, .prompt, and .claude configs;
                  prunes VCS, caches, oversized files, and SafeAI's own artifacts
     │
     ▼
-Framework Detection — 24 parsers (AST + config + regex), all run on all files;
+Framework Detection — 26 parsers (AST + config + regex), all run on all files;
                      import graph and dependency manifests
     │
     ▼
@@ -415,6 +415,7 @@ Other subcommands: `init` (scaffold `.safeai/`), `manifest` (`validate`,
 | `--sarif` | `report.sarif` | SARIF output path (empty string to skip) |
 | `--json` | — | JSON output path |
 | `--csv` | — | CSV output path, one row per finding |
+| `--markdown` | — | Standalone Markdown report output path, every finding in a table |
 | `--html` | — | HTML report output path |
 | `--manifest` | — | Canonical KYA manifest output path (`safeai-manifest.json`) |
 | `--ocsf` | — | Write findings and authority changes as OCSF 1.9.0 events (JSON Lines). File only; see [docs/exports](docs/exports/README.md) |
@@ -553,14 +554,14 @@ jobs:
       - uses: actions/setup-python@v5   # the action needs Python 3.11+
         with: { python-version: '3.12' }
       - id: safeai
-        uses: IkarusAILabs/SafeAI@v2.24.0   # pin a release tag or commit SHA
+        uses: IkarusAILabs/SafeAI@v2.25.0   # pin a release tag or commit SHA
         with: { path: '.', fail-on: critical }
       - uses: github/codeql-action/upload-sarif@v3
         if: always() && steps.safeai.outputs.sarif-path != ''
         with: { sarif_file: '${{ steps.safeai.outputs.sarif-path }}' }
 ```
 
-Pin a release tag (`v2.24.0`) or a full commit SHA. The floating `v2` tag
+Pin a release tag (`v2.25.0`) or a full commit SHA. The floating `v2` tag
 is not moved on every release and may point at an older version. All
 inputs and outputs are documented in [`action.yml`](./action.yml); see
 the [CI integration guidance](./docs/ci-integration.md) for baseline and
@@ -574,12 +575,14 @@ for the experimental OpenPulse workflow.
 See [ROADMAP.md](./ROADMAP.md) for the full roadmap and
 [CHANGELOG.md](./CHANGELOG.md) for every release.
 
-- **Now (v2.17–v2.24): credibility before new signals.** SafeAI is
+- **Now (v2.17–v2.25): credibility before new signals.** SafeAI is
   measuring its own evidence on code its authors did not write:
   independent review of the benchmark, a real-world change study,
   incident replay, a census of public MCP servers and a claims ledger
   that checks the public claims in CI. Calls for reviewers and labellers
   are open ([#375](https://github.com/IkarusAILabs/SafeAI/issues/375)–[#379](https://github.com/IkarusAILabs/SafeAI/issues/379)).
+- **v2.25.0:** Jupyter notebooks are read; an adapter for the Claude Agent SDK;
+  tools show payments, email, messages and S3 access; a Markdown report.
 - **v2.24.0:** each named agent has its own registry entry with its own tools;
   payments and messages are reported; tools show database access, commands
   over SSH and unsafe loading of data.
@@ -631,8 +634,8 @@ in the
 | [@be-student](https://github.com/be-student) | Import of portable KYA inventories into the registry (PR #123) |
 | [@tyza66](https://github.com/tyza66) | Authority gates that fail closed instead of passing without a usable comparison, and warnings when a gate cannot work (PRs #257, #258, #260, #335) |
 | [@zigma51](https://github.com/zigma51) | `insufficient-evidence` policy outcome for fail-closed gates, LangGraph file access fix (PRs #412, #419) |
-| [@npgamesbazar-sudo](https://github.com/npgamesbazar-sudo) | Safety checks for tools written as classes, detection of well-known API key formats, Semantic Kernel plugin methods, `eval` and `exec` linked to their tool (PRs #546, #547, #549, #552) |
-| [@Alexander683](https://github.com/Alexander683) | Python MCP server and Pydantic AI adapters, tool calls and imports resolved correctly for smolagents (PRs #497, #498, #506, #507, #511) |
+| [@npgamesbazar-sudo](https://github.com/npgamesbazar-sudo) | Python code in Jupyter notebooks, payment detection, database, HTTP, messaging and S3 access linked to the tool that uses it, unsafe pickle and YAML loads, Markdown report and data-flow paths in SARIF, safety checks for tools written as classes, detection of well-known API key formats (PRs #546, #547, #549, #552, #620, #621, #622, #633, #634, #635, #636, #637, #639, #640) |
+| [@Alexander683](https://github.com/Alexander683) | Python MCP server and Pydantic AI adapters, tool calls and imports resolved correctly for smolagents, payment and email access linked to the tool that uses it (PRs #497, #498, #506, #507, #511, #631, #632) |
 | [@YaoSong808](https://github.com/YaoSong808) | OpenClaw and GitHub Copilot config adapters (PR #159) |
 | [@firefly293](https://github.com/firefly293) | Tools registered in code with an agent or MCP server are no longer reported as orphans (PR #539) |
 | [@shanatheundead1127-cloud](https://github.com/shanatheundead1127-cloud) | Whole-word matching of MCP tool names, so unrelated words no longer add capabilities (PR #437) |
@@ -645,8 +648,13 @@ in the
 | [@qianeric-backup](https://github.com/qianeric-backup) | CSV report (PR #462) |
 | [@Solarthis](https://github.com/Solarthis) | Detection of hidden instructions in MCP tool descriptions (PR #107) |
 | [@yugaaank](https://github.com/yugaaank) | Detection of Docker, Kubernetes, Redis, S3, Slack, Jira, browser and Google Cloud access (PR #2) |
-| [@drdixit](https://github.com/drdixit) | Detection of email sending and of commands started with `os.spawn*`, `os.exec*` and `pexpect` (PRs #540, #541) |
+| [@drdixit](https://github.com/drdixit) | Imports inside functions, classes, `try` and `if` are read, detection of email sending and of commands started with `os.spawn*`, `os.exec*` and `pexpect` (PRs #540, #541, #630) |
 | [@moaedsamer](https://github.com/moaedsamer) | Shell access of a tool found by its calls instead of its text, S3 no longer reported for every use of `boto3` (PRs #528, #531) |
+| [@isMeeet](https://github.com/isMeeet) | Claude Agent SDK adapter, LangGraph and Haystack agents listed with and without a name (PRs #627, #628, #629) |
+| [@divya234-hue](https://github.com/divya234-hue) | LlamaIndex agents listed whichever agent class they are made with (PR #619) |
+| [@DBrotkatze](https://github.com/DBrotkatze) | SafeAI's own JSON reports are no longer scanned as project files (PR #607) |
+| [@shubham17290](https://github.com/shubham17290) | Detection of commands run over SSH and of more database clients (PRs #608, #609) |
+| [@k9ddo](https://github.com/k9ddo) | Detection of agents that can send messages with Discord, Telegram or Twilio (PR #610) |
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.
 
